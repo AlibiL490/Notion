@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Work Time Left</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --card: #f7f7f5;
+      --text: #37352f;
+      --muted: #787774;
+      --track: #e9e9e7;
+      --border: #e1e1df;
+      --accent: #2eaadc;
+      --done-bg: #e6f4ea;
+      --done-text: #1e7e34;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #191919;
+        --card: #202020;
+        --text: #ebebea;
+        --muted: #9b9a97;
+        --track: #333333;
+        --border: #2f2f2f;
+        --done-bg: #1b3826;
+        --done-text: #6fcf97;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+
+    .widget {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .title {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .time-left {
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 18px;
+      background: var(--track);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.5s linear, background-color 0.5s ease;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .settings {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="time"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .status {
+      font-weight: 500;
+    }
+
+    .badge {
+      display: none;
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      background-color: var(--done-bg);
+      color: var(--done-text);
+    }
+
+    .badge.show {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="widget">
+    <div class="header">
+      <span class="title">Work Time Left</span>
+      <span class="time-left" id="countdown">--h --m</span>
+    </div>
+
+    <div class="bar-track">
+      <div class="bar-fill" id="progressBar"></div>
+    </div>
+
+    <div class="footer">
+      <div class="settings">
+        <label>Start <input type="time" id="startTime" value="07:30"></label>
+        <label>Leave <input type="time" id="endTime" value="15:30"></label>
+      </div>
+      <span class="status" id="percentText">--% left</span>
+    </div>
+
+    <div class="badge" id="statusBadge">Shift complete — you're off the clock!</div>
+  </div>
+
+  <script>
+    const startInput = document.getElementById('startTime');
+    const endInput = document.getElementById('endTime');
+    const countdownEl = document.getElementById('countdown');
+    const progressBar = document.getElementById('progressBar');
+    const percentText = document.getElementById('percentText');
+    const statusBadge = document.getElementById('statusBadge');
+
+    // Load saved times or default to 7:30 AM - 3:30 PM
+    startInput.value = localStorage.getItem('notionWorkStart') || '07:30';
+    endInput.value = localStorage.getItem('notionWorkEnd') || '15:30';
+
+    startInput.addEventListener('change', () => {
+      localStorage.setItem('notionWorkStart', startInput.value);
+      update();
+    });
+
+    endInput.addEventListener('change', () => {
+      localStorage.setItem('notionWorkEnd', endInput.value);
+      update();
+    });
+
+    function toSeconds(timeStr) {
+      const [h, m] = timeStr.split(':').map(Number);
+      return (h * 60 + m) * 60;
+    }
+
+    function formatDuration(sec) {
+      const hours = Math.floor(sec / 3600);
+      const mins = Math.floor((sec % 3600) / 60);
+      return `${hours}h ${String(mins).padStart(2, '0')}m`;
+    }
+
+    function update() {
+      const now = new Date();
+      const nowSec = now.getHours() * 3600 + now.getMinutes
