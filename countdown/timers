@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daily Timers</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --card: #f7f7f5;
+      --text: #37352f;
+      --muted: #787774;
+      --track: #e9e9e7;
+      --border: #e1e1df;
+      --accent: #2eaadc;
+      --toggle-bg: #ebebe9;
+      --toggle-active: #ffffff;
+      --good-bg: #e6f4ea;
+      --good-text: #1e7e34;
+      --warn-bg: #fdecea;
+      --warn-text: #c62828;
+      --over-bg: #e8f0fe;
+      --over-text: #1967d2;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #191919;
+        --card: #202020;
+        --text: #ebebea;
+        --muted: #9b9a97;
+        --track: #333333;
+        --border: #2f2f2f;
+        --toggle-bg: #2c2c2c;
+        --toggle-active: #3a3a3a;
+        --good-bg: #1b3826;
+        --good-text: #6fcf97;
+        --warn-bg: #3f1d1d;
+        --warn-text: #eb5757;
+        --over-bg: #1c2f4a;
+        --over-text: #6ea8fe;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 8px;
+      overflow: hidden;
+    }
+
+    .widget {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .toggle-bar {
+      display: flex;
+      background: var(--toggle-bg);
+      border-radius: 8px;
+      padding: 3px;
+      margin-bottom: 14px;
+      gap: 4px;
+    }
+
+    .toggle-btn {
+      flex: 1;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .toggle-btn.active {
+      background: var(--toggle-active);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .panel {
+      display: none;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+      gap: 12px;
+    }
+
+    .title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .time-left {
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 18px;
+      background: var(--track);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.5s linear, background-color 0.5s ease;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .settings {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="time"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .status {
+      font-weight: 500;
+    }
+
+    .badge {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      min-height: 32px;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .badge-center {
+      justify-content: center;
+    }
+
+    .good {
+      background-color: var(--good-bg);
+      color: var(--good-text);
+    }
+
+    .low {
+      background-color: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .high {
+      background-color: var(--over-bg);
+      color: var(--over-text);
+    }
+
+    .neutral {
+      background-color: var(--track);
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="widget">
+    <div class="toggle-bar" role="tablist">
+      <button class="toggle-btn active" id="tabAwake" role="tab" aria-selected="true">Awake Time</button>
+      <button class="toggle-btn" id="tabWork" role="tab" aria-selected="false">Work Time</button>
+    </div>
+
+    <!-- Awake / Sleep Panel -->
+    <div class="panel active" id="panelAwake">
+      <div class="header">
+        <span class="title">Awake Time Left</span>
+        <span class="time-left" id="awakeCountdown">0h 00m</span>
+      </div>
+
+      <div class="bar-track">
+        <div class="bar-fill" id="awakeBar"></div>
+      </div>
+
+      <div class="footer">
+        <div class="settings">
+          <label>Wake <input type="time" id="wakeTime" value="07:00"></label>
+          <label>Sleep <input type="time" id="sleepTime" value="23:00"></label>
+        </div>
+        <span class="status" id="awakePercent">0% left</span>
+      </div>
+
+      <div class="badge good" id="sleepBadge">
+        <span id="sleepDuration">Sleep planned: --h --m</span>
+        <span id="sleepMessage">--</span>
+      </div>
+    </div>
+
+    <!-- Work Panel -->
+    <div class="panel" id="panelWork">
+      <div class="header">
+        <span class="title">Work Time Left</span>
+        <span class="time-left" id="workCountdown">0h 00m</span>
+      </div>
+
+      <div class="bar-track">
+        <div class="bar-fill" id="workBar"></div>
+      </div>
+
+      <div class="footer">
+        <div class="settings">
+          <label>Start <input type="time" id="startTime" value="07:30"></label>
+          <label>Leave <input type="time" id="endTime" value="15:30"></label>
+        </div>
+        <span class="status" id="workPercent">0% done</span>
+      </div>
+
+      <div class="badge badge-center neutral" id="workBadge">In progress</div>
+    </div>
+  </div>
+
+  <script>
+    function readStorage(key, fallback) {
+      try {
+        const val = localStorage.getItem(key);
+        return val && val.trim() ? val : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function writeStorage(key, value) {
+      try {
+        localStorage.setItem(key, value);
+      } catch (_) {
+        // Ignore storage restrictions inside sandboxed embeds
+      }
+    }
+
+    function toSeconds(timeStr, fallbackStr) {
+      const source = (timeStr && /^\d{2}:\d{2}$/.test(timeStr)) ? timeStr : fallbackStr;
+      const [h, m] = source.split(':').map(Number);
+      return (h * 60 + m) * 60;
+    }
+
+    function formatDuration(sec) {
+      const safeSec = Math.max(0, Math.floor(sec));
+      if (safeSec > 0 && safeSec < 60) return '0h 01m';
+      const hours = Math.floor(safeSec / 3600);
+      const mins = Math.floor((safeSec % 3600) / 60);
+      return `${hours}h ${String(mins).padStart(2, '0')}m`;
+    }
+
+    // Tab switching
+    const tabAwake = document.getElementById('tabAwake');
+    const tabWork = document.getElementById('tabWork');
+    const panelAwake = document.getElementById('panelAwake');
+    const panelWork = document.getElementById('panelWork');
+
+    function setTab(mode) {
+      const isWork = mode === 'work';
+      tabAwake.classList.toggle('active', !isWork);
+      tabWork.classList.toggle('active', isWork);
+      tabAwake.setAttribute('aria-selected', String(!isWork));
+      tabWork.setAttribute('aria-selected', String(isWork));
+      panelAwake.classList.toggle('active', !isWork);
+      panelWork.classList.toggle('active', isWork);
+      writeStorage('notionActiveTab', mode);
+    }
+
+    tabAwake.addEventListener('click', () => setTab('awake'));
+    tabWork.addEventListener('click', () => setTab('work'));
+
+    // Awake / Sleep inputs
+    const wakeInput = document.getElementById('wakeTime');
+    const sleepInput = document.getElementById('sleepTime');
+    const awakeCountdown = document.getElementById('awakeCountdown');
+    const awakeBar = document.getElementById('awakeBar');
+    const awakePercent = document.getElementById('awakePercent');
+    const sleepBadge = document.getElementById('sleepBadge');
+    const sleepDurationEl = document.getElementById('sleepDuration');
+    const sleepMessageEl = document.getElementById('sleepMessage');
+
+    // Work inputs
+    const startInput = document.getElementById('startTime');
+    const endInput = document.getElementById('endTime');
+    const workCountdown = document.getElementById('workCountdown');
+    const workBar = document.getElementById('workBar');
+    const workPercent = document.getElementById('workPercent');
+    const workBadge = document.getElementById('workBadge');
+
+    // Load saved settings
+    wakeInput.value = readStorage('notionWakeTime', '07:00');
+    sleepInput.value = readStorage('notionSleepTime', '23:00');
+    startInput.value = readStorage('notionWorkStart', '07:30');
+    endInput.value = readStorage('notionWorkEnd', '15:30');
+    setTab(readStorage('notionActiveTab', 'awake'));
+
+    wakeInput.addEventListener('change', () => {
+      if (!wakeInput.value) wakeInput.value = '07:00';
+      writeStorage('notionWakeTime', wakeInput.value);
+      update();
+    });
+
+    sleepInput.addEventListener('change', () => {
+      if (!sleepInput.value) sleepInput.value = '23:00';
+      writeStorage('notionSleepTime', sleepInput.value);
+      update();
+    });
+
+    startInput.addEventListener('change', () => {
+      if (!startInput.value) startInput.value = '07:30';
+      writeStorage('notionWorkStart', startInput.value);
+      update();
+    });
+
+    endInput.addEventListener('change', () => {
+      if (!endInput.value) endInput.value = '15:30';
+      writeStorage('notionWorkEnd', endInput.value);
+      update();
+    });
+
+    function updateAwake(nowSec) {
+      let wakeSec = toSeconds(wakeInput.value, '07:00');
+      let sleepSec = toSeconds(sleepInput.value, '23:00');
+
+      if (sleepSec <= wakeSec) sleepSec += 86400;
+
+      // Sleep goal badge (8–10 hours)
+      const awakeTotal = sleepSec - wakeSec;
+      const sleepTotal = Math.max(0, 86400 - awakeTotal);
+      const sleepHours = Math.floor(sleepTotal / 3600);
+      const sleepMins = Math.floor((sleepTotal % 3600) / 60);
+      const sleepDecimal = sleepTotal / 3600;
+
+      sleepDurationEl.textContent = `Sleep planned: ${sleepHours}h ${String(sleepMins).padStart(2, '0')}m`;
+      sleepBadge.classList.remove('good', 'low', 'high');
+
+      if (sleepDecimal >= 8 && sleepDecimal <= 10) {
+        sleepBadge.classList.add('good');
+        sleepMessageEl.textContent = 'Enough sleep (8–10h goal)';
+      } else if (sleepDecimal < 8) {
+        const deficitMins = Math.round((8 - sleepDecimal) * 60);
+        const dH = Math.floor(deficitMins / 60);
+        const dM = deficitMins % 60;
+        const shortBy = dH > 0 ? `${dH}h ${dM}m` : `${dM}m`;
+        sleepBadge.classList.add('low');
+        sleepMessageEl.textContent = `Too little (${shortBy} short)`;
+      } else {
+        sleepBadge.classList.add('high');
+        sleepMessageEl.textContent = 'Over 10h planned';
+      }
+
+      let currentSec = nowSec;
+      if (currentSec < wakeSec && currentSec + 86400 <= sleepSec) {
+        currentSec += 86400;
+      }
+
+      const remaining = sleepSec - currentSec;
+
+      if (remaining <= 0) {
+        awakeBar.style.width = '0%';
+        awakeBar.style.backgroundColor = '#eb5757';
+        awakeCountdown.textContent = 'Bedtime!';
+        awakePercent.textContent = '0% left';
+        return;
+      }
+
+      if (currentSec < wakeSec) {
+        awakeBar.style.width = '100%';
+        awakeBar.style.backgroundColor = '#9b9a97';
+        awakeCountdown.textContent = 'Not awake yet';
+        awakePercent.textContent = '100% left';
+        return;
+      }
+
+      const pctLeft = Math.max(0, Math.min(100, (remaining / awakeTotal) * 100));
+      awakeBar.style.width = pctLeft + '%';
+      awakeCountdown.textContent = formatDuration(remaining);
+      awakePercent.textContent = `${Math.round(pctLeft)}% left`;
+
+      if (pctLeft > 50) {
+        awakeBar.style.backgroundColor = '#2eaadc';
+      } else if (pctLeft > 20) {
+        awakeBar.style.backgroundColor = '#f2994a';
+      } else {
+        awakeBar.style.backgroundColor = '#eb5757';
+      }
+    }
+
+    function updateWork(nowSec) {
+      const startSec = toSeconds(startInput.value, '07:30');
+      let endSec = toSeconds(endInput.value, '15:30');
+
+      if (endSec <= startSec) endSec += 86400;
+
+      const totalWork = Math.max(1, endSec - startSec);
+      workBadge.classList.remove('good', 'neutral');
+
+      if (nowSec < startSec) {
+        const untilStart = startSec - nowSec;
+        workBar.style.width = '0%';
+        workBar.style.backgroundColor = '#9b9a97';
+        workCountdown.textContent = `Starts in ${formatDuration(untilStart)}`;
+        workPercent.textContent = '0% done';
+        workBadge.classList.add('neutral');
+        workBadge.textContent = 'Shift has not started yet';
+        return;
+      }
+
+      const remaining = endSec - nowSec;
+
+      if (remaining <= 0) {
+        workBar.style.width = '100%';
+        workBar.style.backgroundColor = '#27ae60';
+        workCountdown.textContent = '0h 00m';
+        workPercent.textContent = '100% done';
+        workBadge.classList.add('good');
+        workBadge.textContent = "Shift complete — you're off the clock!";
+        return;
+      }
+
+      const elapsed = nowSec - startSec;
+      const pctDone = Math.max(0, Math.min(100, (elapsed / totalWork) * 100));
+
+      workBar.style.width = pctDone + '%';
+      workCountdown.textContent = formatDuration(remaining);
+      workPercent.textContent = `${Math.round(pctDone)}% done`;
+      workBadge.classList.add('neutral');
+      workBadge.textContent = pctDone >= 80 ? 'Home stretch!' : 'Shift in progress';
+
+      if (pctDone < 50) {
+        workBar.style.backgroundColor = '#2eaadc';
+      } else if (pctDone < 80) {
+        workBar.style.backgroundColor = '#f2994a';
+      } else {
+        workBar.style.backgroundColor = '#27ae60';
+      }
+    }
+
+    function update() {
+      const now = new Date();
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      updateAwake(nowSec);
+      updateWork(nowSec);
+    }
+
+    update();
+    setInterval(update, 1000);
+  </script>
+</body>
+</html>
