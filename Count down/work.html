@@ -61,6 +61,7 @@
       justify-content: space-between;
       align-items: baseline;
       margin-bottom: 10px;
+      gap: 12px;
     }
 
     .title {
@@ -75,6 +76,7 @@
       font-size: 20px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .bar-track {
@@ -144,7 +146,7 @@
   <div class="widget">
     <div class="header">
       <span class="title">Work Time Left</span>
-      <span class="time-left" id="countdown">--h --m</span>
+      <span class="time-left" id="countdown">0h 00m</span>
     </div>
 
     <div class="bar-track">
@@ -156,7 +158,7 @@
         <label>Start <input type="time" id="startTime" value="07:30"></label>
         <label>Leave <input type="time" id="endTime" value="15:30"></label>
       </div>
-      <span class="status" id="percentText">--% left</span>
+      <span class="status" id="percentText">0% left</span>
     </div>
 
     <div class="badge" id="statusBadge">Shift complete — you're off the clock!</div>
@@ -170,31 +172,104 @@
     const percentText = document.getElementById('percentText');
     const statusBadge = document.getElementById('statusBadge');
 
-    // Load saved times or default to 7:30 AM - 3:30 PM
-    startInput.value = localStorage.getItem('notionWorkStart') || '07:30';
-    endInput.value = localStorage.getItem('notionWorkEnd') || '15:30';
+    function readStorage(key, fallback) {
+      try {
+        const val = localStorage.getItem(key);
+        return val && /^\d{2}:\d{2}$/.test(val) ? val : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function writeStorage(key, value) {
+      try {
+        localStorage.setItem(key, value);
+      } catch (_) {
+        // Ignore storage restrictions in sandboxed embeds
+      }
+    }
+
+    startInput.value = readStorage('notionWorkStart', '07:30');
+    endInput.value = readStorage('notionWorkEnd', '15:30');
 
     startInput.addEventListener('change', () => {
-      localStorage.setItem('notionWorkStart', startInput.value);
+      if (!startInput.value) startInput.value = '07:30';
+      writeStorage('notionWorkStart', startInput.value);
       update();
     });
 
     endInput.addEventListener('change', () => {
-      localStorage.setItem('notionWorkEnd', endInput.value);
+      if (!endInput.value) endInput.value = '15:30';
+      writeStorage('notionWorkEnd', endInput.value);
       update();
     });
 
-    function toSeconds(timeStr) {
-      const [h, m] = timeStr.split(':').map(Number);
+    function toSeconds(timeStr, fallbackStr) {
+      const source = (timeStr && /^\d{2}:\d{2}$/.test(timeStr)) ? timeStr : fallbackStr;
+      const [h, m] = source.split(':').map(Number);
       return (h * 60 + m) * 60;
     }
 
     function formatDuration(sec) {
-      const hours = Math.floor(sec / 3600);
-      const mins = Math.floor((sec % 3600) / 60);
+      const safeSec = Math.max(0, Math.floor(sec));
+      if (safeSec > 0 && safeSec < 60) return '0h 01m';
+      const hours = Math.floor(safeSec / 3600);
+      const mins = Math.floor((safeSec % 3600) / 60);
       return `${hours}h ${String(mins).padStart(2, '0')}m`;
     }
 
     function update() {
       const now = new Date();
-      const nowSec = now.getHours() * 3600 + now.getMinutes
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+      const startSec = toSeconds(startInput.value, '07:30');
+      let endSec = toSeconds(endInput.value, '15:30');
+
+      if (endSec <= startSec) {
+        endSec += 86400;
+      }
+
+      const totalWork = Math.max(1, endSec - startSec);
+
+      if (nowSec < startSec) {
+        const untilStart = startSec - nowSec;
+        progressBar.style.width = '100%';
+        progressBar.style.backgroundColor = '#9b9a97';
+        countdownEl.textContent = `Starts in ${formatDuration(untilStart)}`;
+        percentText.textContent = '100% left';
+        statusBadge.classList.remove('show');
+        return;
+      }
+
+      const remaining = endSec - nowSec;
+
+      if (remaining <= 0) {
+        progressBar.style.width = '0%';
+        progressBar.style.backgroundColor = '#27ae60';
+        countdownEl.textContent = '0h 00m';
+        percentText.textContent = '0% left';
+        statusBadge.classList.add('show');
+        return;
+      }
+
+      statusBadge.classList.remove('show');
+      const pct = Math.max(0, Math.min(100, (remaining / totalWork) * 100));
+
+      progressBar.style.width = pct + '%';
+      countdownEl.textContent = formatDuration(remaining);
+      percentText.textContent = `${Math.max(1, Math.round(pct))}% left`;
+
+      if (pct > 50) {
+        progressBar.style.backgroundColor = '#2eaadc';
+      } else if (pct > 20) {
+        progressBar.style.backgroundColor = '#f2994a';
+      } else {
+        progressBar.style.backgroundColor = '#27ae60';
+      }
+    }
+
+    update();
+    setInterval(update, 1000);
+  </script>
+</body>
+</html>
