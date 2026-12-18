@@ -145,8 +145,10 @@
 
     .footer {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 8px 12px;
       font-size: 12px;
       color: var(--muted);
       margin-bottom: 12px;
@@ -154,7 +156,8 @@
 
     .settings {
       display: flex;
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 8px 10px;
       align-items: center;
     }
 
@@ -170,12 +173,15 @@
 
     .status {
       font-weight: 500;
+      white-space: nowrap;
     }
 
     .badge {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 4px 8px;
       padding: 8px 12px;
       border-radius: 6px;
       font-size: 12px;
@@ -336,21 +342,21 @@
     const workBadge = document.getElementById('workBadge');
 
     // Load saved settings
-    wakeInput.value = readStorage('notionWakeTime', '07:00');
-    sleepInput.value = readStorage('notionSleepTime', '23:00');
+    wakeInput.value = readStorage('notionWakeTime_v2', '06:00');
+    sleepInput.value = readStorage('notionSleepTime_v2', '22:00');
     startInput.value = readStorage('notionWorkStart', '07:30');
     endInput.value = readStorage('notionWorkEnd', '15:30');
     setTab(readStorage('notionActiveTab', 'awake'));
 
     wakeInput.addEventListener('change', () => {
-      if (!wakeInput.value) wakeInput.value = '07:00';
-      writeStorage('notionWakeTime', wakeInput.value);
+      if (!wakeInput.value) wakeInput.value = '06:00';
+      writeStorage('notionWakeTime_v2', wakeInput.value);
       update();
     });
 
     sleepInput.addEventListener('change', () => {
-      if (!sleepInput.value) sleepInput.value = '23:00';
-      writeStorage('notionSleepTime', sleepInput.value);
+      if (!sleepInput.value) sleepInput.value = '22:00';
+      writeStorage('notionSleepTime_v2', sleepInput.value);
       update();
     });
 
@@ -367,8 +373,8 @@
     });
 
     function updateAwake(nowSec) {
-      let wakeSec = toSeconds(wakeInput.value, '07:00');
-      let sleepSec = toSeconds(sleepInput.value, '23:00');
+      let wakeSec = toSeconds(wakeInput.value, '06:00');
+      let sleepSec = toSeconds(sleepInput.value, '22:00');
 
       if (sleepSec <= wakeSec) sleepSec += 86400;
 
